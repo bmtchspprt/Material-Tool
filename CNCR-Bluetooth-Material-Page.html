@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SiloCheck — CNCR + BinCloud Diagnostic</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+[data-theme="dark"] {
+  --bg:#0b0f18;--bg2:#111620;--bg3:#171d2b;--bg4:#1c2333;
+  --border:#242d3f;--border2:#2f3b52;
+  --text:#c8d4e4;--dim:#5a6a84;--bright:#eef2f8;
+  --shadow:rgba(0,0,0,0.4);--panel-bg:#111620;--panel-border:#242d3f;
+}
+[data-theme="light"] {
+  --bg:#f0f2f7;--bg2:#ffffff;--bg3:#e8ecf2;--bg4:#dde2ea;
+  --border:#cdd4df;--border2:#b4bece;
+  --text:#2a3448;--dim:#7a8aaa;--bright:#111828;
+  --shadow:rgba(0,0,0,0.10);--panel-bg:#ffffff;--panel-border:#cdd4df;
+}
+:root {
+  --accent:#8b1a2a;--accent-h:#a82235;
+  --accent-bg-d:rgba(139,26,42,.13);--accent-bg-l:rgba(139,26,42,.09);
+  --green:#38c98a;--red:#f05050;--blue:#4a9eff;
+  --mono:'DM Mono',monospace;--sans:'DM Sans',sans-serif;
+  --display:'Bebas Neue',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.5;transition:background .25s,color .25s}
+#shell-header{background:var(--bg2);border-bottom:2px solid var(--accent);height:52px;display:flex;align-items:center;padding:0 1.25rem;gap:1rem;position:fixed;top:0;left:0;right:0;z-index:300;box-shadow:0 2px 12px var(--shadow);transition:background .25s}
+.logo{font-family:var(--display);font-size:1.8rem;letter-spacing:.05em;color:var(--bright);flex-shrink:0}
+.logo em{color:var(--accent);font-style:normal}
+.page-tag{font-family:var(--mono);font-size:.68rem;color:var(--dim);background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:.2rem .55rem}
+.page-tag span{color:var(--accent)}
+.nav-back{font-family:var(--mono);font-size:.72rem;color:var(--dim);background:var(--bg3);border:1px solid var(--border2);border-radius:4px;padding:.28rem .65rem;cursor:pointer;transition:all .15s;text-decoration:none;display:flex;align-items:center;gap:.35rem}
+.nav-back:hover{border-color:var(--accent);color:var(--accent)}
+.theme-toggle{margin-left:auto;background:var(--bg3);border:1.5px solid var(--border2);border-radius:20px;padding:.28rem .55rem;display:flex;align-items:center;gap:.4rem;cursor:pointer;font-family:var(--mono);font-size:.72rem;color:var(--dim);transition:all .15s;user-select:none;flex-shrink:0}
+.theme-toggle:hover{border-color:var(--accent);color:var(--accent)}
+#instruction-strip{position:fixed;top:52px;left:0;right:0;z-index:200;background:var(--bg3);border-bottom:1px solid var(--border);padding:.5rem 1.5rem;display:flex;align-items:center;gap:1rem;font-size:.78rem;color:var(--dim)}
+#instruction-strip strong{color:var(--text)}
+.step-pills{display:flex;gap:.4rem;margin-left:auto}
+.pill{font-family:var(--mono);font-size:.65rem;padding:.2rem .55rem;border-radius:10px;border:1px solid var(--border2);color:var(--dim)}
+.pill.active{border-color:var(--accent);color:var(--accent);background:var(--accent-bg-d)}
+.pill.done{border-color:var(--green);color:var(--green);background:rgba(56,201,138,.1)}
+#main-panels{position:fixed;top:calc(52px + 36px);left:0;right:0;bottom:52px;display:grid;grid-template-columns:1fr 1fr;gap:0;overflow:hidden}
+.panel-wrap{display:flex;flex-direction:column;overflow:hidden;border-right:1px solid var(--border)}
+.panel-wrap:last-child{border-right:none}
+.panel-label{background:var(--bg4);border-bottom:1px solid var(--border);padding:.45rem 1rem;display:flex;align-items:center;gap:.6rem;flex-shrink:0}
+.panel-label-text{font-family:var(--display);font-size:1rem;letter-spacing:.08em;color:var(--bright)}
+.panel-label-sub{font-family:var(--mono);font-size:.65rem;color:var(--dim);margin-left:auto}
+.panel-dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.panel-dot.blue{background:var(--blue)}
+.panel-content{flex:1;overflow:hidden;position:relative}
+#delta-footer{position:fixed;bottom:0;left:0;right:0;z-index:200;background:var(--bg2);border-top:1px solid var(--border);padding:.5rem 1.5rem;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1rem;height:52px}
+.delta-reading{display:flex;align-items:center;gap:.6rem}
+.dr-label{font-family:var(--mono);font-size:.62rem;text-transform:uppercase;letter-spacing:.09em;color:var(--dim)}
+.delta-center{display:flex;flex-direction:column;align-items:center;gap:.1rem}
+.dc-label{font-family:var(--mono);font-size:.6rem;color:var(--dim);text-transform:uppercase;letter-spacing:.09em}
+.dc-val{font-family:var(--mono);font-size:1rem;font-weight:600}
+.dc-val.ok{color:var(--green)}
+.dc-val.warn{color:var(--red)}
+.delta-right{display:flex;align-items:center;gap:.5rem;justify-content:flex-end}
+.reading-input-row{display:flex;align-items:center;gap:.6rem}
+.ri-input{background:var(--bg3);border:1.5px solid var(--border2);border-radius:4px;color:var(--bright);font-family:var(--mono);font-size:.85rem;padding:.3rem .55rem;width:80px;outline:none;transition:border-color .15s}
+.ri-input:focus{border-color:var(--accent)}
+.ri-input::placeholder{color:var(--dim)}
+.ri-unit{font-family:var(--mono);font-size:.7rem;color:var(--dim)}
+.next-btn{font-family:var(--display);font-size:1rem;letter-spacing:.1em;padding:.45rem 1.25rem;border-radius:4px;border:none;background:var(--accent);color:#fff;cursor:pointer;transition:all .2s}
+.next-btn:hover{background:var(--accent-h);transform:translateY(-1px)}
+.next-btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+/* BinCloud styles */
+.bc-container{width:100%;height:100%;background:#fff;display:flex;flex-direction:column;overflow:hidden}
+.bc-top-bar{background-color:#800000;color:#fff;padding:10px 16px;font-size:1em;font-weight:bold;flex-shrink:0}
+.bc-main{display:flex;flex:1;overflow:hidden;min-height:0}
+.bc-left-menu{width:180px;background:#2c3e50;padding-top:12px;display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto}
+.bc-menu-item{color:#ecf0f1;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.05);font-size:.88em;cursor:pointer;transition:background .2s}
+.bc-menu-item:hover,.bc-menu-item.active{background:#344955}
+.bc-right{flex:1;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.bc-right-header{background:#fff;border-bottom:2px solid #800000;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.bc-right-header h2{font-size:1em;color:#333;margin:0}
+.bc-right-header span{font-size:.8em;color:#666}
+.bc-content{flex:1;padding:12px 16px;overflow-y:auto;background:#fff}
+.bc-bin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:12px}
+.bc-bin-card{border:1px solid #ddd;border-radius:6px;padding:10px;text-align:center;cursor:pointer;transition:all .2s;background:#fff}
+.bc-bin-card:hover{border-color:#800000;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.bc-bin-card.selected{border-color:#800000;background:#fff8f8}
+.bc-bin-name{font-size:.82em;font-weight:600;color:#333;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bc-bin-val{font-size:1.4em;font-weight:700;color:#800000;line-height:1}
+.bc-bin-unit{font-size:.7em;color:#888}
+.bc-bin-status{display:inline-block;width:8px;height:8px;border-radius:50%;margin-top:5px}
+.bc-bin-status.ok{background:#2ecc71}
+.bc-bin-status.warn{background:#e67e22}
+.bc-bin-status.err{background:#e74c3c}
+.bc-detail{background:#f9f9f9;border:1px solid #e0e0e0;border-radius:6px;padding:12px;margin-bottom:12px}
+.bc-detail h3{font-size:.88em;color:#800000;font-weight:700;margin:0 0 8px;text-transform:uppercase;letter-spacing:.05em}
+.bc-detail-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #eee;font-size:.82em}
+.bc-detail-row:last-child{border-bottom:none}
+.bc-detail-row label{color:#666}
+.bc-detail-row span{font-weight:600;color:#333;font-family:monospace}
+.bc-detail-row span.highlight{color:#800000}
+.bc-detail-row input{border:1px solid #ccc;border-radius:3px;padding:2px 6px;font-size:.82em;width:90px;font-family:monospace}
+.bc-detail-row input:focus{outline:none;border-color:#800000}
+.bc-chart-area{background:#f0f0f0;border-radius:6px;height:80px;display:flex;align-items:flex-end;padding:6px 8px;gap:3px;overflow:hidden}
+.bc-bar{background:#800000;border-radius:2px 2px 0 0;min-width:8px;transition:height .3s;opacity:.85}
+.bc-chart-area .bc-bar:last-child{background:#a82235}
+.bc-section-hdr{font-size:.72em;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:#800000;margin:12px 0 6px;border-bottom:1px solid #e0e0e0;padding-bottom:4px}
+.bc-tabs{display:flex;border-bottom:2px solid #e0e0e0;margin-bottom:10px}
+.bc-tab{padding:6px 14px;font-size:.82em;cursor:pointer;color:#666;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s}
+.bc-tab.active{color:#800000;border-bottom-color:#800000;font-weight:600}
+.bc-tab-content{display:none}
+.bc-tab-content.active{display:block}
+.bc-alert{padding:8px 12px;border-radius:4px;font-size:.8em;margin-bottom:10px;display:flex;align-items:center;gap:.5rem}
+.bc-alert.info{background:#e8f4fd;border:1px solid #3498db;color:#1a6ca8}
+.bc-alert.warn{background:#fef9e7;border:1px solid #f39c12;color:#9a6500}
+.bc-alert.err{background:#fdeded;border:1px solid #e74c3c;color:#c0392b}
+.bc-alert.ok{background:#eafaf1;border:1px solid #2ecc71;color:#1a7a40}
+.bc-content::-webkit-scrollbar{width:5px}
+.bc-content::-webkit-scrollbar-track{background:#f0f0f0}
+.bc-content::-webkit-scrollbar-thumb{background:#ccc;border-radius:3px}
+</style>
+</head>
+<body>
+
+<div id="shell-header">
+  <div class="logo">Silo<em>Check</em></div>
+  <div class="page-tag">CNCR + <span>BinCloud</span> — Material Diagnostic</div>
+  <a class="nav-back" href="index.html">← Setup</a>
+  <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn">
+    <span id="themeIcon">☀️</span><span id="themeLabel">LIGHT</span>
+  </button>
+</div>
+
+<div id="instruction-strip">
+  <strong>How to use:</strong>
+  <span>1. Use the <em style="color:var(--text)">BinCloud panel</em> to find the sensor's reported distance reading. &nbsp;|&nbsp; 2. Use the <em style="color:var(--text)">CNCR Bluetooth tool</em> to connect to your sensor and verify device settings. &nbsp;|&nbsp; 3. Enter both readings below to calculate the discrepancy.</span>
+  <div class="step-pills">
+    <div class="pill active" id="pill1">1 Read</div>
+    <div class="pill" id="pill2">2 Verify</div>
+    <div class="pill" id="pill3">3 Compare</div>
+  </div>
+</div>
+
+<div id="main-panels">
+
+  <!-- LEFT: BinCloud -->
+  <div class="panel-wrap">
+    <div class="panel-label">
+      <div class="panel-dot"></div>
+      <div class="panel-label-text">BinCloud Software</div>
+      <div class="panel-label-sub">Reported readings from cloud platform</div>
+    </div>
+    <div class="panel-content" id="bincloud-panel">
+      <div class="bc-container">
+        <div class="bc-top-bar">BinCloud™ — Bin Level Management</div>
+        <div class="bc-main">
+          <div class="bc-left-menu">
+            <div class="bc-menu-item active" onclick="bcNav('dashboard',this)">Dashboard</div>
+            <div class="bc-menu-item" onclick="bcNav('sensors',this)">Sensors</div>
+            <div class="bc-menu-item" onclick="bcNav('settings',this)">Settings</div>
+            <div class="bc-menu-item" onclick="bcNav('reports',this)">Reports</div>
+            <div class="bc-menu-item" onclick="bcNav('alarms',this)">Alarms</div>
+            <div class="bc-menu-item" style="margin-top:auto;border-top:1px solid rgba(255,255,255,.1)">Help</div>
+          </div>
+          <div class="bc-right">
+            <div class="bc-right-header">
+              <h2 id="bc-page-title">Dashboard — Bin Overview</h2>
+              <span id="bc-last-update">Last update: just now</span>
+            </div>
+            <div class="bc-content" id="bc-content-area"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: CNCR Bluetooth -->
+  <div class="panel-wrap">
+    <div class="panel-label">
+      <div class="panel-dot blue"></div>
+      <div class="panel-label-text">CNCR Bluetooth App</div>
+      <div class="panel-label-sub">Live sensor configuration &amp; readings</div>
+    </div>
+    <div class="panel-content">
+      <div id="cncr-scaler" style="width:100%;height:100%;overflow:hidden;display:flex;align-items:flex-start;justify-content:center;background:#667eea22">
+        <div id="cncr-inner" style="transform-origin:top center;transition:transform .2s">
+          <div id="app-container" style="width:400px;height:700px;background:#fff;box-shadow:0 0 20px rgba(0,0,0,.15);display:flex;flex-direction:column;overflow:hidden;border-radius:0 0 12px 12px">
+            <div id="screen-view" style="flex:1;overflow-y:auto;overflow-x:hidden;background:#fff"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div id="delta-footer">
+  <div class="delta-reading">
+    <div>
+      <div class="dr-label">BinCloud Distance (ft)</div>
+      <div class="reading-input-row">
+        <input class="ri-input" type="number" id="bc-reading" placeholder="e.g. 12.5" oninput="calcDelta()" step="0.1">
+        <span class="ri-unit">ft from sensor</span>
+      </div>
+    </div>
+  </div>
+  <div class="delta-center">
+    <div class="dc-label">Discrepancy</div>
+    <div class="dc-val" id="delta-display">— ft</div>
+    <div style="font-family:var(--mono);font-size:.6rem;color:var(--dim)" id="delta-hint">Enter both readings</div>
+  </div>
+  <div class="delta-right">
+    <div>
+      <div class="dr-label">Physical Measurement (ft)</div>
+      <div class="reading-input-row">
+        <input class="ri-input" type="number" id="ph-reading" placeholder="e.g. 14.0" oninput="calcDelta()" step="0.1">
+        <span class="ri-unit">tape / laser</span>
+      </div>
+    </div>
+    <button class="next-btn" id="next-btn" onclick="goNext()" disabled>Next →</button>
+  </div>
+</div>
+
+<script>
+// ── BinCloud ──
+const BC_BINS = [
+  {id:'B1',name:'Bin 1 — Corn',     dist:12.34,height:40,diam:18,mat:'Corn',   signal:'ok',  addr:1},
+  {id:'B2',name:'Bin 2 — Wheat',    dist:8.72, height:35,diam:14,mat:'Wheat',  signal:'ok',  addr:2},
+  {id:'B3',name:'Bin 3 — Soybean',  dist:22.10,height:38,diam:16,mat:'Soybean',signal:'warn',addr:3},
+  {id:'B4',name:'Bin 4 — Cement',   dist:4.50, height:30,diam:10,mat:'Cement', signal:'ok',  addr:4},
+  {id:'B5',name:'Bin 5 — Fertilizer',dist:18.90,height:45,diam:20,mat:'Fert.', signal:'err', addr:5},
+  {id:'B6',name:'Bin 6 — Coal',     dist:6.20, height:28,diam:12,mat:'Coal',   signal:'ok',  addr:6},
+];
+let bcSelectedBin=BC_BINS[0],bcPage='dashboard',bcSensorHeight=40,bcZeroPoint=38.5,bcSpanPoint=1.5,bcDampTime=10,bcActiveTab='overview';
+
+function pct(b){const u=b.height-2,m=b.height-b.dist;return Math.max(0,Math.min(100,(m/u)*100)).toFixed(1)}
+
+function bcNav(page,el){
+  bcPage=page;
+  document.querySelectorAll('.bc-menu-item').forEach(m=>m.classList.remove('active'));
+  el.classList.add('active');bcRender();
+}
+
+function bcRender(){
+  const el=document.getElementById('bc-content-area');
+  const title=document.getElementById('bc-page-title');
+  if(!el)return;
+  switch(bcPage){
+    case 'dashboard':renderBcDashboard(el,title);break;
+    case 'sensors':  renderBcSensors(el,title);break;
+    case 'settings': renderBcSettings(el,title);break;
+    case 'reports':  renderBcReports(el,title);break;
+    case 'alarms':   renderBcAlarms(el,title);break;
+    default:el.innerHTML='<p style="color:#999;padding:20px">Coming soon.</p>';
+  }
+}
+
+function renderBcDashboard(el,title){
+  title.textContent='Dashboard — Bin Overview';
+  const cards=BC_BINS.map(b=>`
+    <div class="bc-bin-card${b.id===bcSelectedBin.id?' selected':''}" onclick="bcSelectBin('${b.id}')">
+      <div class="bc-bin-name">${b.name}</div>
+      <div class="bc-bin-val">${parseFloat(pct(b)).toFixed(0)}<span class="bc-bin-unit">%</span></div>
+      <div style="font-size:.68em;color:#888;font-family:monospace">${b.dist.toFixed(2)} ft</div>
+      <div class="bc-bin-status ${b.signal}"></div>
+    </div>`).join('');
+  const bars=[45,52,58,61,55,48,50,54,60,62,59,57].map(h=>`<div class="bc-bar" style="height:${h}%"></div>`).join('');
+  const s=bcSelectedBin;
+  el.innerHTML=`
+    <div class="bc-alert info">ℹ️ Select a bin to view readings. The <strong>Distance</strong> value is what BinCloud reports from the CNCR sensor.</div>
+    <div class="bc-section-hdr">All Bins</div>
+    <div class="bc-bin-grid">${cards}</div>
+    <div class="bc-section-hdr">Selected: ${s.name}</div>
+    <div class="bc-tabs">
+      <div class="bc-tab${bcActiveTab==='overview'?' active':''}" onclick="bcTab('overview')">Overview</div>
+      <div class="bc-tab${bcActiveTab==='settings'?' active':''}" onclick="bcTab('settings')">Sensor Config</div>
+      <div class="bc-tab${bcActiveTab==='history'?' active':''}" onclick="bcTab('history')">History</div>
+    </div>
+    <div class="bc-tab-content${bcActiveTab==='overview'?' active':''}" id="bctab-overview">
+      <div class="bc-detail">
+        <h3>Live Readings — ${s.id}</h3>
+        <div class="bc-detail-row"><label>Material</label><span>${s.mat}</span></div>
+        <div class="bc-detail-row"><label>Reported Fill %</label><span class="highlight">${pct(s)} %</span></div>
+        <div class="bc-detail-row"><label>Distance (headspace)</label><span class="highlight" id="bc-dist-display">${s.dist.toFixed(3)} ft</span></div>
+        <div class="bc-detail-row"><label>Material Height</label><span>${(s.height-s.dist).toFixed(3)} ft</span></div>
+        <div class="bc-detail-row"><label>Vessel Height</label><span>${s.height} ft</span></div>
+        <div class="bc-detail-row"><label>Sensor Address</label><span>${s.addr}</span></div>
+        <div class="bc-detail-row"><label>Signal Status</label><span style="color:${s.signal==='ok'?'#2ecc71':s.signal==='warn'?'#e67e22':'#e74c3c'}">${s.signal.toUpperCase()}</span></div>
+      </div>
+      <div class="bc-section-hdr">24h Trend</div>
+      <div class="bc-chart-area">${bars}</div>
+      <div style="text-align:center;font-size:.68em;color:#aaa;margin-top:4px">Last 12 readings</div>
+    </div>
+    <div class="bc-tab-content${bcActiveTab==='settings'?' active':''}" id="bctab-settings">
+      <div class="bc-detail">
+        <h3>BinCloud Sensor Settings</h3>
+        <div class="bc-detail-row"><label>Sensor Height (ft)</label><span><input id="bc-inp-height" type="number" value="${bcSensorHeight}" onchange="bcSaveSettings()"></span></div>
+        <div class="bc-detail-row"><label>Zero Point — 4mA (ft)</label><span><input id="bc-inp-zero" type="number" step="0.1" value="${bcZeroPoint}" onchange="bcSaveSettings()"></span></div>
+        <div class="bc-detail-row"><label>Span Point — 20mA (ft)</label><span><input id="bc-inp-span" type="number" step="0.1" value="${bcSpanPoint}" onchange="bcSaveSettings()"></span></div>
+        <div class="bc-detail-row"><label>Damping Time (s)</label><span><input id="bc-inp-damp" type="number" value="${bcDampTime}" onchange="bcSaveSettings()"></span></div>
+      </div>
+      <div class="bc-alert warn" style="margin-top:8px">⚠ Changes here must match what is programmed in the CNCR sensor via Bluetooth.</div>
+    </div>
+    <div class="bc-tab-content${bcActiveTab==='history'?' active':''}" id="bctab-history">
+      <div class="bc-detail">
+        <h3>Historical Log</h3>
+        ${[0,1,2,3,4].map(i=>{
+          const d=new Date();d.setHours(d.getHours()-i*2);
+          const dist=(s.dist+(Math.random()-.5)*0.4).toFixed(3);
+          const p=(parseFloat(pct(s))+(Math.random()-.5)*2).toFixed(1);
+          return `<div class="bc-detail-row"><label>${d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</label><span>${dist} ft &nbsp;|&nbsp; ${p}%</span></div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  const inp=document.getElementById('bc-reading');
+  if(inp&&!inp.value)inp.placeholder='e.g. '+s.dist.toFixed(2);
+}
+
+function renderBcSensors(el,title){
+  title.textContent='Sensors — Device List';
+  el.innerHTML=`<div class="bc-section-hdr">Connected CNCR Sensors</div>
+    ${BC_BINS.map(b=>`
+      <div class="bc-detail" style="cursor:pointer" onclick="bcSelectBin('${b.id}');bcNav('dashboard',document.querySelector('.bc-menu-item'))">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong style="color:#800000">${b.name}</strong>
+          <span style="font-size:.75em;color:${b.signal==='ok'?'#2ecc71':b.signal==='warn'?'#e67e22':'#e74c3c'};font-weight:600">${b.signal.toUpperCase()}</span>
+        </div>
+        <div class="bc-detail-row" style="margin-top:6px"><label>Distance</label><span>${b.dist.toFixed(3)} ft</span></div>
+        <div class="bc-detail-row"><label>Fill %</label><span>${pct(b)}%</span></div>
+        <div class="bc-detail-row"><label>Modbus Addr</label><span>${b.addr}</span></div>
+      </div>`).join('')}`;
+}
+
+function renderBcSettings(el,title){
+  title.textContent='Settings — System Configuration';
+  el.innerHTML=`
+    <div class="bc-alert info">ℹ️ Global settings. Individual sensor settings are under each sensor's config tab.</div>
+    <div class="bc-section-hdr">Communication</div>
+    <div class="bc-detail">
+      <div class="bc-detail-row"><label>Poll Interval</label><span>30 s</span></div>
+      <div class="bc-detail-row"><label>Protocol</label><span>Modbus RTU</span></div>
+      <div class="bc-detail-row"><label>Baud Rate</label><span>9600</span></div>
+    </div>
+    <div class="bc-section-hdr">Units</div>
+    <div class="bc-detail">
+      <div class="bc-detail-row"><label>Distance Unit</label><span>Feet</span></div>
+      <div class="bc-detail-row"><label>Volume Unit</label><span>Bushels</span></div>
+    </div>`;
+}
+
+function renderBcReports(el,title){
+  title.textContent='Reports';
+  el.innerHTML=`<div class="bc-alert info">📊 Export and reporting features — coming soon.</div>`;
+}
+
+function renderBcAlarms(el,title){
+  title.textContent='Alarms';
+  const warns=BC_BINS.filter(b=>b.signal!=='ok');
+  el.innerHTML=`<div class="bc-section-hdr">Active Alarms</div>
+    ${warns.length?warns.map(b=>`<div class="bc-alert ${b.signal}">⚠ ${b.name}: ${b.signal==='err'?'No signal / sensor offline':'Reading unstable — check sensor'}</div>`).join('')
+    :'<div class="bc-alert ok">✓ No active alarms</div>'}`;
+}
+
+function bcSelectBin(id){
+  bcSelectedBin=BC_BINS.find(b=>b.id===id)||BC_BINS[0];
+  bcRender();
+  const inp=document.getElementById('bc-reading');
+  if(inp){inp.value=bcSelectedBin.dist.toFixed(2);calcDelta();}
+  updatePills(1);
+}
+function bcTab(tab){bcActiveTab=tab;bcRender();}
+function bcSaveSettings(){
+  bcSensorHeight=parseFloat(document.getElementById('bc-inp-height').value)||40;
+  bcZeroPoint=parseFloat(document.getElementById('bc-inp-zero').value)||38.5;
+  bcSpanPoint=parseFloat(document.getElementById('bc-inp-span').value)||1.5;
+  bcDampTime=parseFloat(document.getElementById('bc-inp-damp').value)||10;
+}
+bcRender();
+</script>
+
+<script>
+// ── CNCR App ──
+function scaleCNCR(){
+  const wrap=document.getElementById('cncr-scaler');
+  const inner=document.getElementById('cncr-inner');
+  if(!wrap||!inner)return;
+  const scale=Math.min(wrap.clientWidth/400,wrap.clientHeight/700,1);
+  inner.style.transform=`scale(${scale})`;
+}
+window.addEventListener('resize',scaleCNCR);
+setTimeout(scaleCNCR,100);
+
+let currentScreen='SENSOR_SELECTION',cncr_history=[];
+const screenView=document.getElementById('screen-view');
+const MEASUREMENT_VALUE='98.06',MEASUREMENT_UNIT='%';
+let deviceAddress=0,accessCode='1234',distanceA='2.000 ft',distanceB='40.000 ft';
+let loopCurrentMode='Analogue current output (4 ... 20 mA)';
+let selectedSensorType='HART',selectedDeviceNumber=1;
+let mediumType='Bulk solid',applicationType='Bunker (large volume)';
+let isExtendedFunctionsExpanded=false,isDiagnosticsExpanded=false;
+let instrumentAddressModbus=1;
+const MEASUREMENT_TYPES=['Percent','Lin. percent','Filling height','Distance','Scaled','Measurement reliability','Electronics temperature','Meas. rate','Current output'];
+let mi1=0,mi2=1,mi3=2;
+
+function getDeviceTag(n,t){const e={1:'2501419',2:'2501430',3:'2501450'};const p=t==='MODBUS'?'modbus':t==='ANALOG'?'analog':'hart';return `${p}#${n}-${e[n]}`}
+function getDeviceName(n){return {1:'CNCR-190',2:'CNCR-220',3:'CNCR-110'}[n]||'CNCR-190'}
+function getDeviceSerial(n){return {1:'71595362',2:'67772231',3:'73102322'}[n]||'71595362'}
+function getMV(idx){
+  switch(MEASUREMENT_TYPES[idx]){
+    case 'Percent':return {value:MEASUREMENT_VALUE,unit:MEASUREMENT_UNIT};
+    case 'Lin. percent':return {value:MEASUREMENT_VALUE,unit:MEASUREMENT_UNIT};
+    case 'Filling height':return {value:'12.340',unit:'ft'};
+    case 'Distance':return {value:'12.340',unit:'ft'};
+    case 'Scaled':return {value:'1123',unit:'kg'};
+    case 'Measurement reliability':return {value:'15',unit:'dB'};
+    case 'Electronics temperature':return {value:'22.1',unit:'°F'};
+    case 'Meas. rate':return {value:'0.000',unit:'Hz'};
+    case 'Current output':return {value:'13.419',unit:'mA'};
+    default:return {value:'—',unit:''};
+  }
+}
+
+function cycleMeasurementType(pos){
+  if(pos===1)mi1=(mi1+1)%MEASUREMENT_TYPES.length;
+  else if(pos===2)mi2=(mi2+1)%MEASUREMENT_TYPES.length;
+  else if(pos===3)mi3=(mi3+1)%MEASUREMENT_TYPES.length;
+  if([mi1,mi2,mi3].some(i=>MEASUREMENT_TYPES[i]==='Distance')){
+    updatePills(2);
+    const ph=document.getElementById('ph-reading');
+    if(ph&&!ph.value)ph.placeholder='sensor: 12.340';
+  }
+  cncr_renderScreen();
+}
+
+function goToScreen(s,rep=false){
+  if(s!==currentScreen){if(!rep)cncr_history.push(currentScreen);currentScreen=s;cncr_renderScreen();}
+}
+function goBack(){const p=cncr_history.pop();if(p){currentScreen=p;}else{currentScreen='SENSOR_SELECTION';}cncr_renderScreen();}
+function toggleList(n){
+  if(n==='EXTENDED_FUNCTIONS')isExtendedFunctionsExpanded=!isExtendedFunctionsExpanded;
+  else if(n==='DIAGNOSTICS_MENU')isDiagnosticsExpanded=!isDiagnosticsExpanded;
+  currentScreen='SETUP_MENU';cncr_renderScreen();
+}
+
+function cncr_hdr(title,back=true){
+  const b=back?`<button onclick="goBack()" style="background:none;border:none;cursor:pointer;padding:6px;color:#fff;display:flex;align-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>`:'<div style="width:32px"></div>';
+  return `<div style="background:#d82a27;color:#fff;padding:0 8px;display:flex;align-items:center;height:52px;flex-shrink:0">${b}<h1 style="font-size:1.05rem;font-weight:500;flex:1;text-align:center">${title}</h1><div style="width:32px"></div></div>`;
+}
+
+function cncr_renderScreen(){
+  let html='';
+  switch(currentScreen){
+    case 'SENSOR_SELECTION':html=rSensorSel();break;
+    case 'OVERVIEW':html=rOverview();break;
+    case 'DEVICE_LIST':html=rDeviceList();break;
+    case 'CONNECTING':
+      setTimeout(()=>{if(currentScreen==='CONNECTING')goToScreen('ACCESS_CODE',true)},2000);
+      html=rLoading('Connecting…');break;
+    case 'ACCESS_CODE':html=rAccessCode();break;
+    case 'AUTHENTICATING':
+      setTimeout(()=>{if(currentScreen==='AUTHENTICATING')goToScreen('DEVICE_HOME',true)},2000);
+      html=rLoading('Authenticating…');break;
+    case 'DEVICE_HOME':html=rDeviceHome();break;
+    case 'SETUP_MENU':case 'EXTENDED_FUNCTIONS':case 'DIAGNOSTICS_MENU':html=rSetupMenu();break;
+    case 'APPLICATION':html=rApplication();break;
+    case 'ADJUSTMENT':html=rAdjustment();break;
+    case 'DEVICE_ADDRESS':html=rDeviceAddress();break;
+    default:html=rOverview();
+  }
+  screenView.innerHTML=html;
+}
+
+function rSensorSel(){
+  return `<div style="padding:20px;text-align:center;background:#fff;min-height:100%">
+    <div style="font-size:1.6rem;font-weight:700;color:#764ba2;margin-bottom:8px">CNCR Setup</div>
+    <p style="color:#666;font-size:.88rem;margin-bottom:20px">Select your sensor output type to begin.</p>
+    ${['HART','MODBUS','ANALOG'].map(t=>`<button onclick="selectedSensorType='${t}';goToScreen('OVERVIEW')" style="display:block;width:100%;margin-bottom:10px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;border:none;padding:16px;font-size:1rem;font-weight:700;border-radius:10px;cursor:pointer">${t} Sensor</button>`).join('')}
+  </div>`;
+}
+
+function rOverview(){
+  return `${cncr_hdr('Overview',false)}
+  <div style="background:#fff">
+    <div style="padding:10px 14px;font-size:.75rem;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.06em">Device Adjustment</div>
+    <div onclick="goToScreen('DEVICE_LIST')" style="display:flex;align-items:center;padding:14px;border-bottom:1px solid #f0f0f0;cursor:pointer">
+      <div style="width:36px;margin-right:12px;flex-shrink:0"><svg viewBox="0 0 100 100" width="24" height="24" fill="none" stroke="#10B981" stroke-width="5" stroke-linecap="round"><line x1="10" y1="20" x2="90" y2="20"/><circle cx="35" cy="20" r="10" fill="white"/><line x1="10" y1="50" x2="90" y2="50"/><circle cx="65" cy="50" r="10" fill="white"/><line x1="10" y1="80" x2="90" y2="80"/><circle cx="35" cy="80" r="10" fill="white"/></svg></div>
+      <div style="flex:1"><p style="font-size:.95rem;font-weight:500;color:#333;margin:0">Setup &amp; Diagnosis</p><p style="font-size:.78rem;color:#999;margin:2px 0 0">Show device data and modify via Bluetooth</p></div>
+      <span style="color:#ccc;font-size:1.1rem">›</span>
+    </div>
+    <div style="display:flex;align-items:center;padding:14px;border-bottom:1px solid #f0f0f0;cursor:pointer">
+      <div style="width:36px;margin-right:12px"><div style="width:18px;height:18px;border:2px solid #10B981;border-radius:50%;display:flex;align-items:center;justify-content:center"><div style="width:7px;height:7px;background:#10B981;border-radius:50%"></div></div></div>
+      <div style="flex:1"><p style="font-size:.95rem;font-weight:500;color:#333;margin:0">Orientation Help</p><p style="font-size:.78rem;color:#999;margin:2px 0 0">Optimum orientation tool</p></div>
+      <span style="color:#ccc;font-size:1.1rem">›</span>
+    </div>
+  </div>`;
+}
+
+function rDeviceList(){
+  return `${cncr_hdr('Setup & Diagnosis')}
+  <style>@keyframes cspin{to{transform:rotate(360deg)}}</style>
+  <div style="padding:8px 14px;display:flex;justify-content:space-between;align-items:center;background:#fff;border-bottom:1px solid #eee;font-size:.85rem;color:#555">
+    <span>Bluetooth devices</span><div style="width:18px;height:18px;border:2px solid #eee;border-top-color:#999;border-radius:50%;animation:cspin 1s linear infinite"></div>
+  </div>
+  <div style="padding:8px 14px;background:#fff;border-bottom:1px solid #eee">
+    <div style="display:flex;align-items:center;border:1px solid #e0e0e0;border-radius:8px;padding:8px 10px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#999" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input placeholder="Filtering..." style="flex:1;border:none;outline:none;margin-left:8px;font-size:.83rem;color:#555;background:transparent">
+    </div>
+  </div>
+  ${[1,2,3].map(n=>`
+    <div onclick="selectedDeviceNumber=${n};goToScreen('CONNECTING')" style="display:flex;align-items:center;padding:12px 14px;border-bottom:1px solid #eee;cursor:pointer;background:#fff">
+      <div style="width:44px;height:56px;margin-right:10px;display:flex;align-items:center;justify-content:center;background:#f0f0f0;border-radius:4px;flex-shrink:0;font-size:.65rem;color:#888;text-align:center">CNCR</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:.88rem;font-weight:600;color:#333">${getDeviceTag(n,selectedSensorType)}</div>
+        <div style="font-size:.75rem;color:#999">${getDeviceName(n)} (#${getDeviceSerial(n)})</div>
+      </div>
+      <div style="display:flex;align-items:flex-end;height:14px;gap:2px;margin-right:10px">${[6,9,12,14].map(h=>`<div style="width:3px;height:${h}px;background:#333;border-radius:1px"></div>`).join('')}</div>
+      <span style="color:#ccc">›</span>
+    </div>`).join('')}
+  <div style="padding:14px"><button style="width:100%;padding:12px;background:#e0e0e0;color:#555;border:none;border-radius:6px;font-size:.82rem;font-weight:600;text-transform:uppercase;cursor:pointer">Show Demo Devices</button></div>`;
+}
+
+function rLoading(msg){
+  return `${cncr_hdr('Connection')}
+  <style>@keyframes cspin{to{transform:rotate(360deg)}}</style>
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f5f5f5;padding:40px;min-height:300px">
+    <div style="width:44px;height:44px;border:4px solid #eee;border-top-color:#d82a27;border-radius:50%;animation:cspin 1s linear infinite"></div>
+    <p style="margin-top:14px;font-size:.88rem;color:#666">${msg}</p>
+  </div>`;
+}
+
+function rAccessCode(){
+  return `${cncr_hdr('Connection')}
+  <div style="background:#f5f5f5;padding:20px">
+    <p style="font-size:.85rem;color:#444;margin-bottom:16px;text-align:center">Enter access code for Bluetooth connection</p>
+    <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:20px">
+      <input type="tel" value="${accessCode}" id="ac-input" maxlength="4" inputmode="numeric"
+        style="width:110px;height:34px;border:1px solid #ccc;border-radius:3px;text-align:center;font-size:.95rem;font-family:monospace;padding:0 8px"
+        oninput="accessCode=this.value;if(this.value.length===4)goToScreen('AUTHENTICATING')">
+      <button onclick="goToScreen('AUTHENTICATING')" style="height:34px;padding:0 14px;background:#e0e0e0;border:none;border-radius:3px;cursor:pointer;font-size:.82rem;font-weight:600;text-transform:uppercase;color:#333">OK</button>
+    </div>
+    <button style="width:100%;padding:12px;margin-bottom:8px;background:#e0e0e0;border:none;border-radius:3px;font-size:.78rem;font-weight:600;text-transform:uppercase;cursor:pointer;color:#444">Where can I find the access code?</button>
+    <button style="width:100%;padding:12px;background:#e0e0e0;border:none;border-radius:3px;font-size:.78rem;font-weight:600;text-transform:uppercase;cursor:pointer;color:#444">Forgotten your access code?</button>
+  </div>`;
+}
+
+function rDeviceHome(){
+  const m1=getMV(mi1),t1=MEASUREMENT_TYPES[mi1];
+  const m2=getMV(mi2),t2=MEASUREMENT_TYPES[mi2];
+  const m3=getMV(mi3),t3=MEASUREMENT_TYPES[mi3];
+  const tag=getDeviceTag(selectedDeviceNumber,selectedSensorType);
+  const distShown=[mi1,mi2,mi3].some(i=>MEASUREMENT_TYPES[i]==='Distance');
+  return `${cncr_hdr(tag)}
+  <div style="background:#fff">
+    <div style="padding:6px 14px;color:#4b5563;font-weight:500;font-size:.82rem;border-bottom:1px solid #eee">Device information</div>
+    <div style="padding:12px 14px;display:flex;gap:14px">
+      <div style="width:54px;height:72px;background:#e0e0e0;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:.6rem;color:#888;flex-shrink:0">CNCR</div>
+      <div>
+        <div style="font-size:.72rem;color:#999">Device name</div>
+        <div style="font-size:1.1rem;font-weight:700;color:#333;line-height:1.1">${getDeviceName(selectedDeviceNumber)}</div>
+        <div style="font-size:.72rem;color:#999;margin-top:8px">Serial number</div>
+        <div style="font-size:1.1rem;font-weight:700;color:#333">${getDeviceSerial(selectedDeviceNumber)}</div>
+      </div>
+    </div>
+    <div style="height:8px;background:#f3f4f6"></div>
+    ${distShown?`<div style="background:#fff3cd;border:1px solid #f0a500;padding:8px 14px;font-size:.78rem;color:#7a5500">📏 Distance visible — enter in the footer below to compare with physical measurement.</div>`:''}
+    <div style="padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div onclick="cycleMeasurementType(1)" style="flex:1;text-align:center;cursor:pointer;min-height:80px;display:flex;flex-direction:column;justify-content:center">
+        <div style="color:#10b981;display:flex;align-items:flex-end;justify-content:center">
+          <span style="font-size:1.5rem;font-weight:700;line-height:1">${m1.value}</span>
+          <span style="font-size:1.3rem;font-weight:700;color:#10b981;line-height:1">${m1.unit}</span>
+        </div>
+        <div style="font-size:.7rem;color:#999;margin-top:4px">${t1}</div>
+      </div>
+      <div style="flex:1;text-align:center">
+        <div onclick="cycleMeasurementType(2)" style="cursor:pointer;margin-bottom:10px;min-height:36px;display:flex;flex-direction:column;justify-content:center">
+          <div style="font-size:1.1rem;font-weight:700;color:#333;line-height:1">${m2.value} ${m2.unit}</div>
+          <div style="font-size:.68rem;color:#999">${t2}</div>
+        </div>
+        <div onclick="cycleMeasurementType(3)" style="cursor:pointer;min-height:36px;display:flex;flex-direction:column;justify-content:center">
+          <div style="font-size:1.1rem;font-weight:700;color:#333;line-height:1">${m3.value} ${m3.unit}</div>
+          <div style="font-size:.68rem;color:#999">${t3}</div>
+        </div>
+      </div>
+      <div style="flex:1;text-align:center;min-height:80px;display:flex;flex-direction:column;justify-content:center;align-items:center">
+        <div style="width:42px;height:42px;background:#10b981;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:1.6rem;color:#fff">✓</div>
+        <div style="font-size:.82rem;color:#666;margin-top:4px">OK</div>
+      </div>
+    </div>
+    <div style="padding:0 14px 10px;font-size:.78rem;color:#777">Tap a measured value to cycle its type.</div>
+    <div style="height:8px;background:#f3f4f6"></div>
+    <div style="padding:6px 14px;color:#4b5563;font-weight:500;font-size:.82rem">Device adjustment</div>
+    <div onclick="goToScreen('SETUP_MENU')" style="display:flex;align-items:center;padding:10px 14px;border-top:1px solid #eee;cursor:pointer">
+      <div style="width:28px;height:28px;background:#3f51b5;border-radius:5px;display:flex;align-items:center;justify-content:center;margin-right:12px;color:#fff;font-size:14px">⚙</div>
+      <div style="flex:1"><div style="font-size:.9rem;font-weight:500;color:#333">Setup</div><div style="font-size:.72rem;color:#aaa">Edit sensor parameters</div></div>
+      <span style="color:#ccc">›</span>
+    </div>
+    <div style="display:flex;align-items:center;padding:10px 14px;border-top:1px solid #eee;cursor:pointer">
+      <div style="width:28px;height:28px;background:#00bcd4;border-radius:5px;display:flex;align-items:center;justify-content:center;margin-right:12px;color:#fff;font-size:14px">🩺</div>
+      <div style="flex:1"><div style="font-size:.9rem;font-weight:500;color:#333">Diagnostics</div><div style="font-size:.72rem;color:#aaa">Display status information</div></div>
+      <span style="color:#ccc">›</span>
+    </div>
+  </div>`;
+}
+
+function rSetupMenu(){
+  const mi=(icon,label,action)=>`
+    <div onclick="${action}" style="display:flex;align-items:center;padding:11px 14px;border-bottom:1px solid #eee;cursor:pointer;background:#fff">
+      <div style="width:30px;margin-right:12px;font-size:16px;text-align:center">${icon}</div>
+      <span style="flex:1;font-size:.9rem;color:#333">${label}</span>
+      <span style="color:#ccc;font-size:.8rem">›</span>
+    </div>`;
+  return `${cncr_hdr(getDeviceName(selectedDeviceNumber))}
+  <div style="padding:10px 14px;display:flex;justify-content:space-between;font-size:.85rem;color:#333;border-bottom:1px solid #eee;background:#fff">
+    <span style="font-weight:600">${MEASUREMENT_VALUE} ${MEASUREMENT_UNIT}</span>
+    <span style="color:#888;font-size:.78rem">${getDeviceTag(selectedDeviceNumber,selectedSensorType)}</span>
+  </div>
+  <div style="background:#fff">
+    ${mi('⚙','Measurement loop name',"console.log('loop')")}
+    ${mi('🌱','Application',"goToScreen('APPLICATION')")}
+    ${mi('📏','Units',"console.log('units')")}
+    ${mi('⚡','Adjustment',"goToScreen('ADJUSTMENT')")}
+  </div>
+  <div onclick="toggleList('EXTENDED_FUNCTIONS')" style="background:#f0f0f0;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;border-top:1px solid #ccc;font-size:.8rem;font-weight:500;color:#666">
+    <span>Extended functions</span><span>${isExtendedFunctionsExpanded?'▲':'▼'}</span>
+  </div>
+  ${isExtendedFunctionsExpanded?`<div style="background:#fff">
+    ${mi('〰','Damping',"console.log('damp')")}
+    ${mi('⚡','Current output',"console.log('curr')")}
+    ${mi('📈','Linearization',"console.log('lin')")}
+    ${mi('⚖','Scaling',"console.log('scale')")}
+    ${mi('🔒','Access protection',"console.log('lock')")}
+    ${mi('🚫','False signal suppression',"console.log('false')")}
+    ${mi('🌐','Device address',"goToScreen('DEVICE_ADDRESS')")}
+    ${mi('↺','Reset',"console.log('reset')")}
+  </div>`:''}
+  <div onclick="toggleList('DIAGNOSTICS_MENU')" style="background:#f0f0f0;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;border-top:1px solid #ccc;font-size:.8rem;font-weight:500;color:#666">
+    <span>Diagnostics</span><span>${isDiagnosticsExpanded?'▲':'▼'}</span>
+  </div>
+  ${isDiagnosticsExpanded?`<div style="background:#fff">
+    ${mi('💚','Status',"console.log('status')")}
+    ${mi('📉','Echo curve',"console.log('echo')")}
+    ${mi('ℹ','Sensor information',"console.log('info')")}
+  </div>`:''}`;
+}
+
+function rApplication(){
+  return `${cncr_hdr('Application')}
+  <div style="padding:6px 14px;background:#fff;border-bottom:1px solid #eee;font-size:.82rem;display:flex;justify-content:space-between">
+    <span style="font-weight:600">${MEASUREMENT_VALUE} ${MEASUREMENT_UNIT}</span>
+    <span style="color:#888">${getDeviceTag(selectedDeviceNumber,selectedSensorType)}</span>
+  </div>
+  <div style="padding:12px;background:#fff;display:flex;justify-content:center;border-bottom:1px solid #eee">
+    <svg width="160" height="130" viewBox="0 0 250 200">
+      <rect x="115" y="5" width="20" height="15" fill="#585858"/>
+      <rect x="120" y="20" width="10" height="20" fill="#757575"/>
+      <path d="M75 40 L175 40 L200 180 L50 180 Z" fill="#eee" stroke="#333" stroke-width="2"/>
+      <rect x="50" y="140" width="150" height="40" fill="#a0a0a0"/>
+      <path d="M50 140 L200 140 L180 110 L70 110 Z" fill="#755a42"/>
+    </svg>
+  </div>
+  <div style="background:#fff;margin-top:8px">
+    <button onclick="alert('Select: Liquids or Bulk solid')" style="width:100%;text-align:left;padding:14px;border:none;border-top:1px solid #eee;border-bottom:1px solid #eee;background:#fff;cursor:pointer;display:flex;justify-content:space-between;align-items:center">
+      <div><div style="font-size:.9rem;font-weight:600;color:#333">Type of medium</div><div style="font-size:.78rem;color:#999;margin-top:2px">${mediumType}</div></div>
+      <span style="color:#ccc">›</span>
+    </button>
+    <button onclick="alert('Select application type')" style="width:100%;text-align:left;padding:14px;border:none;border-top:1px solid #eee;background:#fff;cursor:pointer;display:flex;justify-content:space-between;align-items:center">
+      <div><div style="font-size:.9rem;font-weight:600;color:#333">Application</div><div style="font-size:.78rem;color:#999;margin-top:2px">${applicationType}</div></div>
+      <span style="color:#ccc">›</span>
+    </button>
+  </div>`;
+}
+
+function rAdjustment(){
+  return `${cncr_hdr('Adjustment')}
+  <div style="padding:6px 14px;background:#fff;border-bottom:1px solid #eee;font-size:.82rem;display:flex;justify-content:space-between">
+    <span style="font-weight:600">${MEASUREMENT_VALUE} ${MEASUREMENT_UNIT}</span>
+    <span style="color:#888">${getDeviceTag(selectedDeviceNumber,selectedSensorType)}</span>
+  </div>
+  <div style="background:#fff;padding:12px;display:flex;justify-content:center;border-bottom:1px solid #eee">
+    <svg width="220" height="160" viewBox="0 0 320 220">
+      <rect x="80" y="20" width="160" height="170" rx="10" fill="#f0f0f0" stroke="#aaa" stroke-width="2"/>
+      <rect x="80" y="100" width="160" height="90" fill="#b3d9f7"/>
+      <rect x="144" y="2" width="32" height="20" rx="3" fill="#555"/>
+      <line x1="160" y1="0" x2="160" y2="22" stroke="#555" stroke-width="2"/>
+      <line x1="255" y1="20" x2="255" y2="100" stroke="#333" stroke-width="1.5"/>
+      <text x="260" y="60" font-size="11" fill="#333" font-family="sans-serif">Distance A</text>
+      <line x1="255" y1="100" x2="255" y2="190" stroke="#666" stroke-width="1.5"/>
+      <text x="260" y="150" font-size="11" fill="#555" font-family="sans-serif">Distance B</text>
+      <line x1="80" y1="100" x2="255" y2="100" stroke="#333" stroke-dasharray="4,3" stroke-width="1"/>
+      <line x1="80" y1="190" x2="255" y2="190" stroke="#555" stroke-dasharray="4,3" stroke-width="1"/>
+    </svg>
+  </div>
+  <div style="background:#fff;margin-top:8px">
+    <button onclick="promptDist('A')" style="width:100%;text-align:left;padding:14px;border:none;border-top:1px solid #eee;background:#fff;cursor:pointer;display:flex;justify-content:space-between;align-items:center">
+      <div><div style="font-size:.9rem;font-weight:600;color:#333">Distance A (max. 20mA)</div><div style="font-size:.78rem;color:#999;margin-top:2px">${distanceA}</div></div>
+      <span style="color:#ccc">›</span>
+    </button>
+    <button onclick="promptDist('B')" style="width:100%;text-align:left;padding:14px;border:none;border-top:1px solid #eee;background:#fff;cursor:pointer;display:flex;justify-content:space-between;align-items:center">
+      <div><div style="font-size:.9rem;font-weight:600;color:#333">Distance B (min. 4mA)</div><div style="font-size:.78rem;color:#999;margin-top:2px">${distanceB}</div></div>
+      <span style="color:#ccc">›</span>
+    </button>
+  </div>`;
+}
+
+function promptDist(w){
+  const c=w==='A'?distanceA.replace(' ft',''):distanceB.replace(' ft','');
+  const v=prompt(`Enter Distance ${w} (ft):`,c);
+  if(v!==null&&!isNaN(parseFloat(v))){
+    const f=parseFloat(v).toFixed(3)+' ft';
+    if(w==='A')distanceA=f;else distanceB=f;
+    cncr_renderScreen();
+  }
+}
+
+function rDeviceAddress(){
+  return `${cncr_hdr('Device address')}
+  <div style="padding:8px 14px;background:#fff;border-bottom:1px solid #eee;font-size:.8rem;color:#888">Setting of the device address</div>
+  <div style="padding:14px;background:#fff;border-bottom:1px solid #eee;display:flex;justify-content:center">
+    <div style="width:70px;height:70px;border:2px solid #ccc;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:700;color:#555">${deviceAddress}</div>
+  </div>
+  <div style="background:#fff;margin-top:8px">
+    <button onclick="promptAddr()" style="width:100%;text-align:left;padding:14px;border:none;border-top:1px solid #eee;background:#fff;cursor:pointer;display:flex;justify-content:space-between;align-items:center">
+      <div><div style="font-size:.9rem;font-weight:600;color:#333">Device address</div><div style="font-size:.78rem;color:#999;margin-top:2px">${deviceAddress}</div></div>
+      <span style="color:#ccc">›</span>
+    </button>
+    <button style="width:100%;text-align:left;padding:14px;border:none;border-top:1px solid #eee;background:#fff;cursor:pointer;display:flex;justify-content:space-between;align-items:center">
+      <div><div style="font-size:.9rem;font-weight:600;color:#333">Loop current mode</div><div style="font-size:.78rem;color:#999;margin-top:2px">${loopCurrentMode}</div></div>
+      <span style="color:#ccc">›</span>
+    </button>
+  </div>`;
+}
+
+function promptAddr(){
+  const v=prompt('Enter device address (0-63):',deviceAddress);
+  if(v!==null&&!isNaN(parseInt(v))){
+    deviceAddress=parseInt(v);
+    loopCurrentMode=deviceAddress===0?'Analogue current output (4 ... 20 mA)':'Fixed current (4 mA)';
+    cncr_renderScreen();
+  }
+}
+
+cncr_renderScreen();
+</script>
+
+<script>
+function toggleTheme(){
+  const h=document.documentElement;
+  const d=h.getAttribute('data-theme')==='dark';
+  h.setAttribute('data-theme',d?'light':'dark');
+  document.getElementById('themeIcon').textContent=d?'🌙':'☀️';
+  document.getElementById('themeLabel').textContent=d?'DARK':'LIGHT';
+}
+
+function calcDelta(){
+  const bc=parseFloat(document.getElementById('bc-reading').value);
+  const ph=parseFloat(document.getElementById('ph-reading').value);
+  const disp=document.getElementById('delta-display');
+  const hint=document.getElementById('delta-hint');
+  const btn=document.getElementById('next-btn');
+  if(isNaN(bc)||isNaN(ph)){disp.textContent='— ft';disp.className='dc-val';hint.textContent='Enter both readings';btn.disabled=true;return;}
+  const delta=bc-ph,abs=Math.abs(delta);
+  disp.textContent=(delta>=0?'+':'')+delta.toFixed(2)+' ft';
+  if(abs<0.3){disp.className='dc-val ok';hint.textContent='✓ Readings match — sensor calibrated';}
+  else if(abs<1){disp.className='dc-val';hint.textContent='Minor discrepancy — review settings';}
+  else{disp.className='dc-val warn';hint.textContent='⚠ Significant gap — diagnose settings';}
+  btn.disabled=false;
+  updatePills(3);
+}
+
+function updatePills(step){
+  for(let i=1;i<=3;i++){
+    const p=document.getElementById('pill'+i);
+    if(!p)continue;
+    p.className='pill'+(i<step?' done':i===step?' active':'');
+  }
+}
+
+function goNext(){
+  alert('Readings captured!\n\nBinCloud Distance: '+document.getElementById('bc-reading').value+' ft\nPhysical Measurement: '+document.getElementById('ph-reading').value+' ft\n\n→ Next: Settings Diagnosis page coming in next build.');
+}
+
+setTimeout(()=>{if(typeof scaleCNCR==='function')scaleCNCR();},200);
+</script>
+
+</body>
+</html>
