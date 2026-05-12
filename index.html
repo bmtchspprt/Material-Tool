@@ -1,1 +1,652 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SiloCheck — Level Sensor Diagnostic</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+[data-theme="dark"] {
+  --bg:      #0b0f18;
+  --bg2:     #111620;
+  --bg3:     #171d2b;
+  --bg4:     #1c2333;
+  --border:  #242d3f;
+  --border2: #2f3b52;
+  --text:    #c8d4e4;
+  --dim:     #5a6a84;
+  --bright:  #eef2f8;
+  --shadow:  rgba(0,0,0,0.35);
+  --steel-a: #1a2e3e;
+  --steel-b: #375870;
+  --mat-a:   #7a5020;
+  --mat-b:   #c08840;
+}
+[data-theme="light"] {
+  --bg:      #f2f4f8;
+  --bg2:     #ffffff;
+  --bg3:     #e8ecf2;
+  --bg4:     #dde2ea;
+  --border:  #cdd4df;
+  --border2: #b4bece;
+  --text:    #2a3448;
+  --dim:     #7a8aaa;
+  --bright:  #111828;
+  --shadow:  rgba(0,0,0,0.10);
+  --steel-a: #3a5468;
+  --steel-b: #6a94a8;
+  --mat-a:   #9a6828;
+  --mat-b:   #d4a050;
+}
+:root {
+  --accent:  #8b1a2a;
+  --accent-h:#a82235;
+  --accent-bg-d: rgba(139,26,42,.13);
+  --accent-bg-l: rgba(139,26,42,.09);
+  --green:   #38c98a;
+  --red:     #f05050;
+  --blue:    #4a9eff;
+  --mono:    'DM Mono', monospace;
+  --sans:    'DM Sans', sans-serif;
+  --display: 'Bebas Neue', sans-serif;
+}
 
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{transition:background .25s,color .25s}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.5;min-height:100vh;transition:background .25s,color .25s}
+
+header{
+  background:var(--bg2);border-bottom:2px solid var(--accent);
+  height:54px;display:flex;align-items:center;padding:0 1.5rem;gap:1.5rem;
+  position:sticky;top:0;z-index:200;
+  box-shadow:0 2px 12px var(--shadow);transition:background .25s;
+}
+.logo{font-family:var(--display);font-size:1.85rem;letter-spacing:.05em;color:var(--bright);flex-shrink:0}
+.logo em{color:var(--accent);font-style:normal}
+.breadcrumb{font-family:var(--mono);font-size:.68rem;color:var(--dim);display:flex;align-items:center;gap:.4rem}
+.breadcrumb span{color:var(--accent)}
+
+.theme-toggle{
+  margin-left:auto;background:var(--bg3);border:1.5px solid var(--border2);
+  border-radius:20px;padding:.28rem .55rem;display:flex;align-items:center;
+  gap:.4rem;cursor:pointer;font-family:var(--mono);font-size:.72rem;color:var(--dim);
+  transition:all .15s;user-select:none;flex-shrink:0;
+}
+.theme-toggle:hover{border-color:var(--accent);color:var(--accent)}
+.theme-toggle .tog-icon{font-size:.85rem;line-height:1}
+
+.app-body{display:grid;grid-template-columns:1fr 270px;min-height:calc(100vh - 54px)}
+.form-col{padding:1.75rem 2rem;border-right:1px solid var(--border);overflow-y:auto;transition:background .25s}
+.silo-col{
+  background:var(--bg2);position:sticky;top:54px;
+  height:calc(100vh - 54px);display:flex;flex-direction:column;
+  align-items:center;padding:1.25rem 1rem 1rem;gap:.75rem;
+  overflow:hidden;transition:background .25s;
+}
+
+.section{margin-bottom:2rem}
+.section-head{display:flex;align-items:baseline;gap:.65rem;margin-bottom:1rem;padding-bottom:.55rem;border-bottom:1px solid var(--border)}
+.section-num{font-family:var(--display);font-size:2.2rem;color:var(--border2);line-height:1}
+.section-title{font-family:var(--display);font-size:1.25rem;letter-spacing:.06em;color:var(--bright)}
+.section-sub{font-size:.76rem;color:var(--dim);margin-top:.1rem}
+.fld-label{font-family:var(--mono);font-size:.67rem;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);margin-bottom:.45rem;display:block}
+
+.btn-group{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1.25rem}
+.sel-btn{
+  font-family:var(--mono);font-size:.78rem;padding:.42rem .9rem;border-radius:4px;
+  border:1.5px solid var(--border2);background:var(--bg3);color:var(--text);
+  cursor:pointer;transition:all .15s;user-select:none;white-space:nowrap;
+}
+.sel-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-bg-l)}
+.sel-btn.active-single{border-color:var(--accent);background:var(--accent-bg-d);color:var(--accent);font-weight:500}
+.sel-btn.active-multi{border-color:var(--blue);background:rgba(74,158,255,.12);color:var(--blue);font-weight:500}
+
+.vessel-shape-group{display:flex;gap:.5rem;margin-bottom:1.1rem}
+.shape-btn{
+  flex:1;background:var(--bg3);border:1.5px solid var(--border2);
+  border-radius:6px;padding:.55rem .3rem .45rem;
+  cursor:pointer;text-align:center;transition:all .15s;color:var(--dim);
+}
+.shape-btn:hover{border-color:var(--accent);color:var(--accent)}
+.shape-btn.active{border-color:var(--accent);color:var(--accent);background:var(--accent-bg-l)}
+.shape-btn svg{display:block;margin:0 auto .3rem}
+.shape-btn span{font-family:var(--mono);font-size:.62rem;text-transform:uppercase;letter-spacing:.07em;display:block}
+
+.unit-toggle{display:flex;gap:.3rem;margin-bottom:.9rem}
+.unit-btn{
+  font-family:var(--mono);font-size:.7rem;padding:.28rem .65rem;
+  border-radius:3px;border:1px solid var(--border2);
+  background:var(--bg3);color:var(--dim);cursor:pointer;transition:all .15s;
+}
+.unit-btn.active{border-color:var(--accent);color:var(--accent);background:var(--accent-bg-l)}
+
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-bottom:.7rem}
+.field-row.three{grid-template-columns:1fr 1fr 1fr}
+.field-group{display:flex;flex-direction:column;gap:.28rem}
+.field-group label{font-family:var(--mono);font-size:.65rem;text-transform:uppercase;letter-spacing:.09em;color:var(--dim)}
+.field-group input{
+  background:var(--bg3);border:1.5px solid var(--border2);border-radius:4px;
+  color:var(--bright);font-family:var(--mono);font-size:.87rem;
+  padding:.48rem .7rem;outline:none;transition:border-color .15s,background .25s;width:100%;
+}
+.field-group input:focus{border-color:var(--accent)}
+.field-group input::placeholder{color:var(--dim)}
+
+.readings-grid{
+  display:grid;grid-template-columns:auto 1fr 1fr auto;
+  gap:0;border:1px solid var(--border);border-radius:6px;
+  overflow:hidden;margin-bottom:.75rem;
+}
+.rg-head{
+  background:var(--bg4);padding:.45rem .65rem;
+  font-family:var(--mono);font-size:.63rem;text-transform:uppercase;
+  letter-spacing:.09em;color:var(--dim);border-bottom:1px solid var(--border);
+}
+.rg-cell{padding:.4rem .5rem;border-bottom:1px solid var(--border);display:flex;align-items:center}
+.rg-cell:not(:last-child){border-right:1px solid var(--border)}
+.rg-row-label{font-family:var(--mono);font-size:.75rem;color:var(--text);white-space:nowrap}
+.rg-sub{font-size:.62rem;color:var(--dim);display:block;margin-top:.1rem}
+.rg-cell input{
+  background:var(--bg3);border:1px solid var(--border2);border-radius:3px;
+  color:var(--bright);font-family:var(--mono);font-size:.85rem;
+  padding:.3rem .5rem;width:100%;outline:none;transition:border-color .15s;
+}
+.rg-cell input:focus{border-color:var(--accent)}
+.delta-val{font-family:var(--mono);font-size:.82rem;font-weight:500;padding-right:.25rem;min-width:60px;text-align:right;white-space:nowrap}
+.delta-val.pos{color:var(--red)}
+.delta-val.neg{color:var(--blue)}
+.delta-val.zero{color:var(--green)}
+
+.alert-banner{display:none;align-items:center;gap:.5rem;padding:.55rem .85rem;border-radius:5px;font-family:var(--mono);font-size:.76rem;margin-top:.5rem}
+.alert-banner.show{display:flex}
+.alert-banner.warn{background:rgba(240,80,80,.1);border:1px solid var(--red);color:var(--red)}
+.alert-banner.ok{background:rgba(56,201,138,.1);border:1px solid var(--green);color:var(--green)}
+.val-hint{font-family:var(--mono);font-size:.67rem;color:var(--dim);margin-top:.4rem}
+.val-hint.warn{color:var(--accent)}
+.val-hint.ok{color:var(--green)}
+
+hr.div{border:none;border-top:1px solid var(--border);margin:1.5rem 0}
+
+.next-btn{
+  width:100%;font-family:var(--display);font-size:1.25rem;letter-spacing:.12em;
+  padding:.8rem 2rem;border-radius:5px;border:none;
+  background:var(--accent);color:#fff;
+  cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:.5rem;
+}
+.next-btn:hover{background:var(--accent-h);transform:translateY(-1px)}
+.next-btn:active{transform:translateY(0)}
+
+.silo-title{font-family:var(--display);font-size:.95rem;letter-spacing:.1em;color:var(--dim)}
+.mat-chip{
+  background:var(--accent-bg-d);border:1px solid rgba(139,26,42,.3);
+  border-radius:20px;padding:.22rem .7rem;
+  font-family:var(--mono);font-size:.68rem;color:var(--accent);
+  text-align:center;width:100%;
+}
+.silo-stats{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:auto}
+.stat-chip{background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:.38rem .55rem;text-align:center;transition:background .25s}
+.stat-chip .sc-label{font-family:var(--mono);font-size:.58rem;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
+.stat-chip .sc-val{font-family:var(--mono);font-size:.92rem;color:var(--bright);margin-top:.08rem}
+.stat-chip.hl{border-color:var(--accent)}
+.stat-chip.hl .sc-val{color:var(--accent)}
+
+@media(max-width:680px){
+  .app-body{grid-template-columns:1fr}
+  .silo-col{position:relative;top:0;height:auto;border-top:1px solid var(--border)}
+  .field-row{grid-template-columns:1fr}
+  .field-row.three{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Silo<em>Check</em></div>
+  <div class="breadcrumb"><span>SETUP</span> &rsaquo; CONFIGURE &rsaquo; DIAGNOSE &rsaquo; REPORT</div>
+  <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn" title="Toggle light/dark mode">
+    <span class="tog-icon" id="themeIcon">☀️</span>
+    <span id="themeLabel">LIGHT</span>
+  </button>
+</header>
+
+<div class="app-body">
+
+<div class="form-col">
+
+  <!-- SECTION 1 -->
+  <div class="section">
+    <div class="section-head">
+      <div class="section-num">01</div>
+      <div>
+        <div class="section-title">Sensor &amp; Software</div>
+        <div class="section-sub">Select all that apply to this vessel</div>
+      </div>
+    </div>
+
+    <span class="fld-label">Sensor / Device Type <small style="color:var(--dim)">(select all installed)</small></span>
+    <div class="btn-group" id="sensorGroup">
+      <button class="sel-btn" data-val="NCR"      onclick="multiSel(this)">NCR</button>
+      <button class="sel-btn" data-val="CNCR"     onclick="multiSel(this)">CNCR</button>
+      <button class="sel-btn" data-val="3D"       onclick="multiSel(this)">3D Sensor</button>
+      <button class="sel-btn" data-val="SmartBob" onclick="multiSel(this)">SmartBob</button>
+      <button class="sel-btn" data-val="BinTrac"  onclick="multiSel(this)">BinTrac</button>
+      <button class="sel-btn" data-val="Senix"    onclick="multiSel(this)">Senix</button>
+      <button class="sel-btn" data-val="C-100"    onclick="multiSel(this)">C-100</button>
+      <button class="sel-btn" data-val="DPM"      onclick="multiSel(this)">DPM</button>
+    </div>
+
+    <span class="fld-label">Output Signal</span>
+    <div class="btn-group" id="signalGroup">
+      <button class="sel-btn" data-val="Modbus"   onclick="multiSel(this)">Modbus</button>
+      <button class="sel-btn" data-val="SmartBob" onclick="multiSel(this)">SmartBob</button>
+      <button class="sel-btn" data-val="4-20mA"   onclick="multiSel(this)">4–20 mA</button>
+      <button class="sel-btn" data-val="HART"     onclick="multiSel(this)">HART</button>
+      <button class="sel-btn" data-val="BinTrac"  onclick="multiSel(this)">BinTrac</button>
+    </div>
+
+    <span class="fld-label">Software Platform</span>
+    <div class="btn-group" id="softwareGroup">
+      <button class="sel-btn" data-val="BinCloud"   onclick="singleSel(this,'softwareGroup')">BinCloud</button>
+      <button class="sel-btn" data-val="3DVision"   onclick="singleSel(this,'softwareGroup')">3D Vision</button>
+      <button class="sel-btn" data-val="Binventory" onclick="singleSel(this,'softwareGroup')">Binventory</button>
+    </div>
+  </div>
+
+  <!-- SECTION 2 -->
+  <div class="section">
+    <div class="section-head">
+      <div class="section-num">02</div>
+      <div>
+        <div class="section-title">Vessel Details</div>
+        <div class="section-sub">Physical structure of the bin or silo</div>
+      </div>
+    </div>
+
+    <span class="fld-label">Vessel Shape</span>
+    <div class="vessel-shape-group" id="shapeGroup">
+
+      <div class="shape-btn active" data-val="flat" onclick="selShape(this)">
+        <svg width="34" height="40" viewBox="0 0 34 40">
+          <rect x="5" y="3" width="24" height="30" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="5"  y1="33" x2="29" y2="33" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="12" y1="33" x2="12" y2="39" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="22" y1="33" x2="22" y2="39" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        <span>Flat</span>
+      </div>
+
+      <div class="shape-btn" data-val="cone" onclick="selShape(this)">
+        <svg width="34" height="40" viewBox="0 0 34 40">
+          <path d="M5,3 L29,3 L29,26 L17,37 L5,26 Z" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        <span>Cone</span>
+      </div>
+
+      <div class="shape-btn" data-val="hopper" onclick="selShape(this)">
+        <svg width="34" height="40" viewBox="0 0 34 40">
+          <path d="M3,3 L31,3 L31,20 L20,34 L14,34 L3,20 Z" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="14" y1="34" x2="14" y2="39" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="20" y1="34" x2="20" y2="39" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        <span>Hopper</span>
+      </div>
+
+      <div class="shape-btn" data-val="pyramid" onclick="selShape(this)">
+        <svg width="34" height="40" viewBox="0 0 34 40">
+          <path d="M2,3 L32,3 L32,22 L24,36 L10,36 L2,22 Z" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        <span>Pyramid</span>
+      </div>
+
+    </div>
+
+    <div class="unit-toggle">
+      <button class="unit-btn active" id="unitFt" onclick="setUnit('ft')">Feet</button>
+      <button class="unit-btn"        id="unitM"  onclick="setUnit('m')">Meters</button>
+    </div>
+
+    <div class="field-row three">
+      <div class="field-group">
+        <label>Total Height (<span class="uLbl">ft</span>)</label>
+        <input type="number" id="totalHeight" placeholder="e.g. 40" min="1" oninput="updateSilo()">
+      </div>
+      <div class="field-group">
+        <label>Diameter (<span class="uLbl">ft</span>)</label>
+        <input type="number" id="diameter" placeholder="e.g. 12" min="1" oninput="updateSilo()">
+      </div>
+      <div class="field-group">
+        <label>Material</label>
+        <input type="text" id="materialName" placeholder="e.g. Corn" oninput="updateSilo()">
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 3 -->
+  <div class="section">
+    <div class="section-head">
+      <div class="section-num">03</div>
+      <div>
+        <div class="section-title">Readings</div>
+        <div class="section-sub">Software reported value vs. physical tape / dipstick measurement</div>
+      </div>
+    </div>
+
+    <div class="unit-toggle">
+      <button class="unit-btn active" id="readFt"  onclick="setReadUnit('ft')">Height (<span class="uLbl2">ft</span>)</button>
+      <button class="unit-btn"        id="readPct" onclick="setReadUnit('pct')">Percent (%)</button>
+    </div>
+
+    <div class="readings-grid">
+      <div class="rg-head">Reading</div>
+      <div class="rg-head">Software Value</div>
+      <div class="rg-head">Physical Measurement</div>
+      <div class="rg-head" style="text-align:right">Delta</div>
+
+      <div class="rg-cell">
+        <div>
+          <div class="rg-row-label">Material Height</div>
+          <span class="rg-sub" id="hUnitLabel">ft from bottom</span>
+        </div>
+      </div>
+      <div class="rg-cell"><input type="number" id="swH" placeholder="—" oninput="calcDelta()"></div>
+      <div class="rg-cell"><input type="number" id="phH" placeholder="—" oninput="calcDelta()"></div>
+      <div class="rg-cell" style="justify-content:flex-end"><span class="delta-val" id="deltaH">—</span></div>
+    </div>
+
+    <div class="alert-banner" id="alertBanner"></div>
+    <div class="val-hint" id="readHint">Enter a software and physical reading to see the discrepancy.</div>
+  </div>
+
+  <hr class="div">
+  <button class="next-btn" onclick="goNext()">DIAGNOSE SETTINGS &rarr;</button>
+
+</div><!-- /form-col -->
+
+<!-- SILO COLUMN -->
+<div class="silo-col">
+  <div class="silo-title">VESSEL DIAGRAM</div>
+
+  <svg id="siloSvg" width="196" height="292" viewBox="0 0 196 292" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="sgG" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%"   stop-color="var(--steel-a)"/>
+        <stop offset="38%"  stop-color="var(--steel-b)"/>
+        <stop offset="62%"  stop-color="var(--steel-b)"/>
+        <stop offset="100%" stop-color="var(--steel-a)"/>
+      </linearGradient>
+      <linearGradient id="mgG" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%"   stop-color="var(--mat-a)"/>
+        <stop offset="50%"  stop-color="var(--mat-b)"/>
+        <stop offset="100%" stop-color="var(--mat-a)"/>
+      </linearGradient>
+      <clipPath id="vClip">
+        <path id="vClipPath" d="M48,28 L148,28 L148,232 L48,232 Z"/>
+      </clipPath>
+    </defs>
+
+    <path id="vBody" d="M48,28 L148,28 L148,232 L48,232 Z"
+          fill="url(#sgG)" stroke="#3d6070" stroke-width="1.5"/>
+    <rect id="mFill" x="46" y="140" width="104" height="220"
+          fill="url(#mgG)" clip-path="url(#vClip)" opacity="0.82"/>
+    <line id="phLine" x1="48" y1="140" x2="148" y2="140"
+          stroke="#38c98a" stroke-width="2" stroke-dasharray="5,3" opacity="0"/>
+    <line id="swLine" x1="48" y1="110" x2="148" y2="110"
+          stroke="#4a9eff" stroke-width="2" stroke-dasharray="3,3" opacity="0"/>
+
+    <ellipse cx="98" cy="28" rx="50" ry="9" fill="#28404e" stroke="#3d6070" stroke-width="1.5"/>
+    <rect x="48" y="20" width="100" height="10" fill="#28404e"/>
+    <ellipse cx="98" cy="20" rx="50" ry="8" fill="#32505e" stroke="#3d6070" stroke-width="1.5"/>
+    <path d="M78,12 L98,3 L118,12" fill="none" stroke="#3d6070" stroke-width="1.5"/>
+    <line x1="98" y1="3" x2="98" y2="12" stroke="#3d6070" stroke-width="1"/>
+
+    <g id="sensorIcon" transform="translate(98,18)">
+      <rect x="-5" y="-3" width="10" height="6" rx="1" fill="#8b1a2a" opacity=".9"/>
+      <line x1="0" y1="3" x2="0" y2="11" stroke="#8b1a2a" stroke-width="1.5"/>
+      <path d="M-8,15 Q0,10 8,15" fill="none" stroke="#8b1a2a" stroke-width="1" stroke-dasharray="2,2" opacity=".65"/>
+      <path d="M-14,22 Q0,14 14,22" fill="none" stroke="#8b1a2a" stroke-width="1" stroke-dasharray="2,2" opacity=".35"/>
+    </g>
+
+    <g opacity=".28">
+      <line x1="156" y1="28"  x2="163" y2="28"  stroke="#6b7a99" stroke-width="1"/>
+      <line x1="156" y1="80"  x2="160" y2="80"  stroke="#6b7a99" stroke-width="1"/>
+      <line x1="156" y1="130" x2="160" y2="130" stroke="#6b7a99" stroke-width="1"/>
+      <line x1="156" y1="180" x2="160" y2="180" stroke="#6b7a99" stroke-width="1"/>
+      <line x1="156" y1="232" x2="163" y2="232" stroke="#6b7a99" stroke-width="1"/>
+      <line x1="158" y1="28"  x2="158" y2="232" stroke="#6b7a99" stroke-width=".5"/>
+      <text x="165" y="31"  font-family="DM Mono" font-size="7" fill="#6b7a99">0%</text>
+      <text x="165" y="83"  font-family="DM Mono" font-size="7" fill="#6b7a99">25%</text>
+      <text x="165" y="133" font-family="DM Mono" font-size="7" fill="#6b7a99">50%</text>
+      <text x="165" y="183" font-family="DM Mono" font-size="7" fill="#6b7a99">75%</text>
+      <text x="163" y="235" font-family="DM Mono" font-size="7" fill="#6b7a99">100%</text>
+    </g>
+
+    <line id="phLL" x1="44" y1="140" x2="28" y2="140" stroke="#38c98a" stroke-width="1" opacity="0"/>
+    <rect id="phLB" x="2"  y="133" width="26" height="14" rx="2"
+          fill="rgba(56,201,138,.15)" stroke="#38c98a" stroke-width="1" opacity="0"/>
+    <text id="phLT" x="15" y="143" text-anchor="middle"
+          font-family="DM Mono" font-size="7" fill="#38c98a" opacity="0">PHYS</text>
+
+    <line id="swLL" x1="152" y1="110" x2="168" y2="110" stroke="#4a9eff" stroke-width="1" opacity="0"/>
+    <rect id="swLB" x="170" y="103" width="22" height="14" rx="2"
+          fill="rgba(74,158,255,.15)" stroke="#4a9eff" stroke-width="1" opacity="0"/>
+    <text id="swLT" x="181" y="113" text-anchor="middle"
+          font-family="DM Mono" font-size="7" fill="#4a9eff" opacity="0">SW</text>
+
+  </svg>
+
+  <div class="mat-chip" id="matChip">— material —</div>
+
+  <div class="silo-stats">
+    <div class="stat-chip hl">
+      <div class="sc-label">SW Level</div>
+      <div class="sc-val" id="statSW">—</div>
+    </div>
+    <div class="stat-chip">
+      <div class="sc-label">Physical</div>
+      <div class="sc-val" id="statPH">—</div>
+    </div>
+    <div class="stat-chip">
+      <div class="sc-label">Height</div>
+      <div class="sc-val" id="statHt">—</div>
+    </div>
+    <div class="stat-chip">
+      <div class="sc-label">Diameter</div>
+      <div class="sc-val" id="statDm">—</div>
+    </div>
+  </div>
+</div><!-- /silo-col -->
+
+</div><!-- /app-body -->
+
+<script>
+let unit = 'ft', readUnit = 'ft', shape = 'flat';
+
+function toggleTheme() {
+  const html = document.documentElement;
+  const isDark = html.getAttribute('data-theme') === 'dark';
+  html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  document.getElementById('themeIcon').textContent  = isDark ? '🌙' : '☀️';
+  document.getElementById('themeLabel').textContent = isDark ? 'DARK' : 'LIGHT';
+}
+
+function singleSel(btn, gid) {
+  document.querySelectorAll('#'+gid+' .sel-btn').forEach(b => b.classList.remove('active-single'));
+  btn.classList.add('active-single');
+}
+function multiSel(btn) {
+  btn.classList.toggle('active-multi');
+}
+function getMulti(gid) {
+  return [...document.querySelectorAll('#'+gid+' .sel-btn.active-multi')].map(b => b.dataset.val);
+}
+function getSingle(gid) {
+  const a = document.querySelector('#'+gid+' .sel-btn.active-single');
+  return a ? a.dataset.val : null;
+}
+
+function selShape(el) {
+  document.querySelectorAll('#shapeGroup .shape-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  shape = el.dataset.val;
+  redrawVessel();
+}
+
+function setUnit(u) {
+  unit = u;
+  document.getElementById('unitFt').classList.toggle('active', u==='ft');
+  document.getElementById('unitM').classList.toggle('active', u==='m');
+  document.querySelectorAll('.uLbl').forEach(el => el.textContent = u);
+  document.getElementById('hUnitLabel').textContent = u + ' from bottom';
+  document.querySelectorAll('.uLbl2').forEach(el => el.textContent = u);
+  updateSilo();
+}
+function setReadUnit(u) {
+  readUnit = u;
+  document.getElementById('readFt').classList.toggle('active', u==='ft');
+  document.getElementById('readPct').classList.toggle('active', u==='pct');
+  document.getElementById('hUnitLabel').textContent = u==='pct' ? 'percent full' : unit+' from bottom';
+  updateSilo();
+}
+
+function calcDelta() {
+  const sw = parseFloat(document.getElementById('swH').value);
+  const ph = parseFloat(document.getElementById('phH').value);
+  const el = document.getElementById('deltaH');
+  if (!isNaN(sw) && !isNaN(ph)) {
+    const d = sw - ph;
+    const s = d > 0 ? '+' : '';
+    const suf = readUnit === 'pct' ? '%' : (' ' + unit);
+    el.textContent = s + d.toFixed(1) + suf;
+    el.className = 'delta-val ' + (Math.abs(d) < 0.5 ? 'zero' : d > 0 ? 'pos' : 'neg');
+  } else {
+    el.textContent = '—';
+    el.className = 'delta-val';
+  }
+  updateAlert();
+  updateSilo();
+}
+
+function updateAlert() {
+  const sw = parseFloat(document.getElementById('swH').value);
+  const ph = parseFloat(document.getElementById('phH').value);
+  const banner = document.getElementById('alertBanner');
+  const hint   = document.getElementById('readHint');
+  if (isNaN(sw) || isNaN(ph)) {
+    banner.className = 'alert-banner';
+    hint.textContent = 'Enter a software and physical reading to see the discrepancy.';
+    hint.className = 'val-hint';
+    return;
+  }
+  const delta = Math.abs(sw - ph);
+  const suf = readUnit === 'pct' ? '%' : (' ' + unit);
+  const tol = readUnit === 'pct' ? 1 : 0.5;
+  banner.classList.add('show');
+  if (delta < tol) {
+    banner.className = 'alert-banner show ok';
+    banner.textContent = '✓ Readings match — sensor appears calibrated correctly';
+    hint.textContent = 'No correction needed. You can still proceed to review settings.';
+    hint.className = 'val-hint ok';
+  } else {
+    banner.className = 'alert-banner show warn';
+    banner.textContent = '⚠  Discrepancy of ' + delta.toFixed(1) + suf + ' detected — proceed to diagnose';
+    hint.textContent = 'Click "Diagnose Settings" to identify and fix the cause.';
+    hint.className = 'val-hint warn';
+  }
+}
+
+const TOP=28, BOT=232, RANGE=BOT-TOP;
+function pctToY(p)    { return TOP + RANGE*(1 - Math.min(100,Math.max(0,p))/100); }
+function htToY(h,tot) { return tot>0 ? pctToY((h/tot)*100) : pctToY(50); }
+
+function setOp(ids, v) {
+  ids.forEach(id => { const e=document.getElementById(id); if(e) e.setAttribute('opacity',v); });
+}
+function setLineY(ids, y) {
+  ids.forEach(id => {
+    const e = document.getElementById(id); if (!e) return;
+    const tag = e.tagName.toLowerCase();
+    if (tag==='line') { e.setAttribute('y1',y); e.setAttribute('y2',y); }
+    else if (tag==='rect') e.setAttribute('y', y-7);
+    else if (tag==='text') e.setAttribute('y', y+3);
+  });
+}
+
+function redrawVessel() {
+  const paths = {
+    flat:    'M48,28 L148,28 L148,232 L48,232 Z',
+    cone:    'M48,28 L148,28 L148,218 L98,250 L48,218 Z',
+    hopper:  'M38,28 L158,28 L158,204 L112,248 L84,248 L38,204 Z',
+    pyramid: 'M44,28 L152,28 L152,212 L122,248 L74,248 L44,212 Z'
+  };
+  const d = paths[shape] || paths.flat;
+  document.getElementById('vBody').setAttribute('d', d);
+  document.getElementById('vClipPath').setAttribute('d', d);
+}
+
+function updateSilo() {
+  const totalH  = parseFloat(document.getElementById('totalHeight').value);
+  const diam    = parseFloat(document.getElementById('diameter').value);
+  const matName = document.getElementById('materialName').value.trim() || '— material —';
+  const sw = parseFloat(document.getElementById('swH').value);
+  const ph = parseFloat(document.getElementById('phH').value);
+
+  document.getElementById('statHt').textContent = isNaN(totalH) ? '—' : totalH+' '+unit;
+  document.getElementById('statDm').textContent = isNaN(diam)   ? '—' : diam+' '+unit;
+  document.getElementById('matChip').textContent = matName;
+
+  let swY=null, phY=null;
+  if (readUnit==='pct') {
+    if (!isNaN(sw)) swY = pctToY(sw);
+    if (!isNaN(ph)) phY = pctToY(ph);
+  } else {
+    if (!isNaN(sw) && !isNaN(totalH) && totalH>0) swY = htToY(sw, totalH);
+    if (!isNaN(ph) && !isNaN(totalH) && totalH>0) phY = htToY(ph, totalH);
+  }
+
+  const fillY = phY!==null ? phY : (swY!==null ? swY : pctToY(50));
+  document.getElementById('mFill').setAttribute('y', fillY-4);
+
+  if (phY!==null) {
+    setOp(['phLine','phLL','phLB','phLT'], '1');
+    setLineY(['phLine','phLL','phLB','phLT'], phY);
+    document.getElementById('statPH').textContent = ph + (readUnit==='pct'?'%':' '+unit);
+  } else {
+    setOp(['phLine','phLL','phLB','phLT'], '0');
+    document.getElementById('statPH').textContent = '—';
+  }
+
+  if (swY!==null) {
+    setOp(['swLine','swLL','swLB','swLT'], '1');
+    setLineY(['swLine','swLL','swLB','swLT'], swY);
+    document.getElementById('statSW').textContent = sw + (readUnit==='pct'?'%':' '+unit);
+  } else {
+    setOp(['swLine','swLL','swLB','swLT'], '0');
+    document.getElementById('statSW').textContent = '—';
+  }
+}
+
+function goNext() {
+  const sensors  = getMulti('sensorGroup');
+  const signals  = getMulti('signalGroup');
+  const software = getSingle('softwareGroup');
+  const totalH   = document.getElementById('totalHeight').value;
+  const mat      = document.getElementById('materialName').value || '?';
+  const sw       = document.getElementById('swH').value;
+  const ph       = document.getElementById('phH').value;
+  alert(
+    'Proceeding to Settings Diagnosis\n\n' +
+    'Sensor(s): '  + (sensors.join(', ')  || 'none') + '\n' +
+    'Signal(s): '  + (signals.join(', ')  || 'none') + '\n' +
+    'Software: '   + (software            || 'none') + '\n' +
+    'Height: '     + (totalH || '?') + ' ' + unit + '\n' +
+    'Material: '   + mat + '\n' +
+    'SW Reading: ' + (sw || '?') + '  Physical: ' + (ph || '?') + '\n\n' +
+    '→ Page 2 (Settings Diagnosis) coming next build.'
+  );
+}
+
+redrawVessel();
+updateSilo();
+</script>
+</body>
+</html>
